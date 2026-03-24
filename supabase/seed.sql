@@ -1,18 +1,5 @@
 -- Development seed data for ParlayPulse
 -- Run with: supabase db reset (applies migrations + this seed)
---
--- NOTE: Supabase local dev does not allow direct inserts into auth.users via SQL easily.
--- Create the 3 test accounts first via the Supabase Auth UI at http://localhost:54323
--- (Authentication → Users → Add User) with these credentials:
---   alice@parlaypulse.dev  / Password1!
---   bob@parlaypulse.dev    / Password1!
---   carol@parlaypulse.dev  / Password1!
---
--- Then replace the UUIDs below with the ones assigned by Supabase Auth,
--- or use the Supabase JS client to sign up + capture the IDs in a setup script.
---
--- For CI / automated testing, the placeholder UUIDs below are used directly.
--- The profiles trigger (handle_new_user) would normally create rows; we insert manually here.
 
 DO $$
 DECLARE
@@ -29,13 +16,56 @@ DECLARE
 BEGIN
 
   -- ============================================================
+  -- AUTH USERS (required before profiles due to FK constraint)
+  -- ============================================================
+  INSERT INTO auth.users (
+    id, instance_id, aud, role, email, encrypted_password,
+    email_confirmed_at, created_at, updated_at,
+    raw_app_meta_data, raw_user_meta_data, is_super_admin
+  ) VALUES
+    (
+      alice_id,
+      '00000000-0000-0000-0000-000000000000',
+      'authenticated', 'authenticated',
+      'alice@parlaypulse.dev',
+      crypt('Password1!', gen_salt('bf')),
+      now(), now(), now(),
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      '{"username":"alice_bets"}'::jsonb,
+      FALSE
+    ),
+    (
+      bob_id,
+      '00000000-0000-0000-0000-000000000000',
+      'authenticated', 'authenticated',
+      'bob@parlaypulse.dev',
+      crypt('Password1!', gen_salt('bf')),
+      now(), now(), now(),
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      '{"username":"bob_parlays"}'::jsonb,
+      FALSE
+    ),
+    (
+      carol_id,
+      '00000000-0000-0000-0000-000000000000',
+      'authenticated', 'authenticated',
+      'carol@parlaypulse.dev',
+      crypt('Password1!', gen_salt('bf')),
+      now(), now(), now(),
+      '{"provider":"email","providers":["email"]}'::jsonb,
+      '{"username":"carol_picks"}'::jsonb,
+      FALSE
+    )
+  ON CONFLICT (id) DO NOTHING;
+
+  -- ============================================================
   -- PROFILES
   -- ============================================================
   INSERT INTO public.profiles (id, username, display_name, bio, is_verified)
   VALUES
-    (alice_id, 'alice_bets',  'Alice',       'NBA sharp. Fading the public since 2021.', TRUE),
-    (bob_id,   'bob_parlays', 'Bob',          'Grinder. Mostly NFL & CFB player props.',  FALSE),
-    (carol_id, 'carol_picks', 'Carol',        'Casual bettor. Just here for the vibes.',  FALSE)
+    (alice_id, 'alice_bets',  'Alice', 'NBA sharp. Fading the public since 2021.', TRUE),
+    (bob_id,   'bob_parlays', 'Bob',   'Grinder. Mostly NFL & CFB player props.',  FALSE),
+    (carol_id, 'carol_picks', 'Carol', 'Casual bettor. Just here for the vibes.',  FALSE)
   ON CONFLICT (id) DO NOTHING;
 
   -- ============================================================
@@ -100,11 +130,7 @@ BEGIN
         {"player_name":"Shohei Ohtani","stat_type":"Strikeouts","line":7.5,"pick_type":"higher","result":"hit"},
         {"player_name":"Freddie Freeman","stat_type":"Hits","line":1.5,"pick_type":"higher","result":"hit"}
       ]'::jsonb
-    );
-
-  -- Bob: 1 pending bet (no settled_at, no net_result)
-  INSERT INTO public.bets (id, user_id, entry_type, entry_fee, payout, net_result, status, sport, event_date, settled_at, picks)
-  VALUES
+    ),
     (
       bet6_id, bob_id, 'pickem', 30.00, NULL, NULL, 'pending', 'nba',
       '2026-03-23', NULL,
@@ -128,14 +154,14 @@ BEGIN
 
   INSERT INTO public.bet_comments (user_id, bet_id, body)
   VALUES
-    (bob_id,   bet1_id, 'LeBron going off again 🔥'),
+    (bob_id,   bet1_id, 'LeBron going off again'),
     (carol_id, bet1_id, 'Nice hit! I faded that one smh'),
     (alice_id, bet5_id, 'Ohtani is always a lock');
 
   -- ============================================================
   -- NOTIFICATIONS
   -- ============================================================
-  INSERT INTO public.notifications (user_id, type, title, body, data, read)
+  INSERT INTO public.notifications (user_id, type, title, body, data, is_read)
   VALUES
     (alice_id, 'new_follower', 'Bob started following you',   NULL, '{"follower_id":"00000000-0000-0000-0000-000000000002"}'::jsonb, FALSE),
     (alice_id, 'new_follower', 'Carol started following you', NULL, '{"follower_id":"00000000-0000-0000-0000-000000000003"}'::jsonb, TRUE),
